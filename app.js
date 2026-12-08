@@ -967,11 +967,12 @@ function viewLocations(root) {
   const q = S.locQuery.trim().toLowerCase();
   const rows = all.filter((l) => (!S.locCont || l.continent === S.locCont) &&
     (!q || (l.name + " " + l.country + " " + l.region).toLowerCase().includes(q)));
-  const enough = all.filter((l) => l.n >= 5);
+  const minN = Math.min(5, M.players.length);
+  const enough = all.filter((l) => l.n >= minN);
   root.innerHTML = `
   <div class="grid cols-2">
-    <div class="card"><header><h2>💀 Hardest ever</h2><span class="muted small">lowest field avg · 5+ players</span></header><div id="hardest"></div></div>
-    <div class="card"><header><h2>🍰 Easiest ever</h2><span class="muted small">highest field avg · 5+ players</span></header><div id="easiest"></div></div>
+    <div class="card"><header><h2>💀 Hardest ever</h2><span class="muted small">lowest field avg · ${minN}+ players</span></header><div id="hardest"></div></div>
+    <div class="card"><header><h2>🍰 Easiest ever</h2><span class="muted small">highest field avg · ${minN}+ players</span></header><div id="easiest"></div></div>
   </div>
   <div class="card" style="margin-top:14px">
     <header><h2>Every round</h2><span class="muted small">${rows.length} of ${all.length} locations · tap a row for that day</span></header>
@@ -1021,14 +1022,15 @@ function viewRecords(root) {
   const g = M.games;
   const topDays = [...g].sort((a, b) => b.final - a.final || (a.date < b.date ? -1 : 1)).slice(0, 10);
   const cold = [...M.guesses].sort((a, b) => a.s - b.s || (a.date < b.date ? 1 : -1)).slice(0, 10);
-  const clutch = M.guesses.filter((x) => x.s === 100 && x.loc.n >= 4).sort((a, b) => a.loc.mean - b.loc.mean).slice(0, 10);
+  const minDay = Math.min(4, M.players.length);
+  const clutch = M.guesses.filter((x) => x.s === 100 && x.loc.n >= minDay).sort((a, b) => a.loc.mean - b.loc.mean).slice(0, 10);
   const byP = agg(M.guesses, (x) => x.p);
   const hund = [...byP.values()].sort((a, b) => b.hundreds - a.hundreds);
   const zeroes = d3.rollups(M.guesses.filter((x) => x.s <= 10), (v) => v.length, (x) => x.p).sort((a, b) => b[1] - a[1]);
   const st = M.players.map((p) => ({ p, ...streaks(p) })).sort((a, b) => b.best - a.best);
   const weeks = allWeeks().filter(weekComplete);
   const bestWeeks = weeks.flatMap((ws) => standings(ws, addDays(ws, 6), true).filter((r) => r.games >= 5).map((r) => ({ ...r, ws }))).sort((a, b) => b.avg - a.avg).slice(0, 8);
-  const blowouts = [...M.byDate.entries()].filter(([, v]) => v.length >= 4).map(([d, v]) => {
+  const blowouts = [...M.byDate.entries()].filter(([, v]) => v.length >= minDay).map(([d, v]) => {
     const s = [...v].sort((a, b) => b.final - a.final);
     return { date: d, w: s[0], r: s[1], m: s[0].final - s[1].final, n: v.length };
   }).sort((a, b) => b.m - a.m).slice(0, 8);
@@ -1048,7 +1050,7 @@ function viewRecords(root) {
     <div class="card"><header><h2>🥶 Coldest guesses</h2></header><div id="rCold"></div></div>
     <div class="card"><header><h2>💯 Most 100s</h2></header><div class="chart" id="rHund"></div></div>
     <div class="card"><header><h2>🔥 Longest daily streaks</h2></header><div id="rStreak"></div></div>
-    <div class="card"><header><h2>💥 Biggest blowouts</h2><span class="muted small">largest winning margin on a day with 4+ players</span></header><div id="rBlow"></div></div>
+    <div class="card"><header><h2>💥 Biggest blowouts</h2><span class="muted small">largest winning margin on a day with ${minDay}+ players</span></header><div id="rBlow"></div></div>
     <div class="card"><header><h2>🧊 Guesses of 10 or less</h2></header><div class="chart" id="rZero"></div></div>
   </div>`;
   const toDay = (d) => { S.day = d; go("daily"); };
@@ -1140,6 +1142,10 @@ async function main() {
     return;
   }
   M = buildModel(raw);
+  if (raw.title) {
+    document.title = raw.title;
+    $(".top h1").textContent = raw.title;
+  }
   const gen = new Date(raw.generated);
   $("#updated").textContent = `Updated ${gen.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · ${M.games.length.toLocaleString()} games · ${M.players.length} players`;
   $("#missedScore").textContent = M.missed;
