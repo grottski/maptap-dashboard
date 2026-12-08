@@ -89,6 +89,8 @@ const tip = {
   },
   hide() { if (this.el) this.el.hidden = true; },
 };
+// On touch, pointerleave fires right after the tap: keep the tooltip until the next tap or scroll.
+const tipLeave = (ev) => { if (ev.pointerType !== "touch") tip.hide(); };
 addEventListener("scroll", () => tip.hide(), { passive: true });
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest("[data-tip],svg")) tip.hide(); });
 
@@ -298,7 +300,7 @@ function hbars(el, items, { diverging = false, fmt = f1, color = "var(--s1)", do
     .attr("text-anchor", (d) => (diverging && d.value < 0 ? "end" : "start"))
     .attr("y", rowH / 2 + 4).text((d) => (diverging ? sgn(d.value) : fmt(d.value))).style("fill", "var(--ink)")
     .style("font-variant-numeric", "tabular-nums");
-  g.on("pointerenter pointermove", (ev, d) => d.tip && tip.show(d.tip, ev)).on("pointerleave", () => tip.hide());
+  g.on("pointerenter pointermove", (ev, d) => d.tip && tip.show(d.tip, ev)).on("pointerleave", tipLeave);
   el.replaceChildren(svg.node());
 }
 
@@ -328,7 +330,7 @@ function columns(el, cats, series, { yDomain = null, fmt = f1, height = 200, tip
     .on("pointerenter pointermove", (ev, c) => {
       const ci = cats.indexOf(c);
       tip.show(tipFn ? tipFn(ci) : `<div class="tt">${esc(c)}</div>${series.map((s) => `<div><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${s.color};margin-right:6px"></i>${esc(s.name)}: <b>${fmt(s.values[ci])}</b></div>`).join("")}`, ev);
-    }).on("pointerleave", () => tip.hide());
+    }).on("pointerleave", tipLeave);
   el.replaceChildren(svg.node());
 }
 
@@ -369,7 +371,7 @@ function lineChart(el, series, { height = 220, fmt = f1, yLabel = "" } = {}) {
       });
       tip.show(html, ev);
     })
-    .on("pointerleave", () => { cross.style("display", "none"); dots.forEach((d) => d.style("display", "none")); tip.hide(); });
+    .on("pointerleave", (ev) => { if (ev.pointerType === "touch") return; cross.style("display", "none"); dots.forEach((d) => d.style("display", "none")); tip.hide(); });
   el.replaceChildren(svg.node());
 }
 
@@ -425,13 +427,13 @@ function drawMap(el, opts) {
   g.append("g").selectAll("path").data(WORLD.features).join("path").attr("class", "country").attr("d", path)
     .style("fill", (f) => countryFill(f.a3) || "var(--nodata)")
     .on("pointerenter pointermove", (ev, f) => countryTip && tip.show(countryTip(f.a3, f.properties.NAME), ev))
-    .on("pointerleave", () => tip.hide());
+    .on("pointerleave", tipLeave);
   const dg = g.append("g");
   const dotSel = dg.selectAll("circle").data(dots).join("circle").attr("class", "dot")
     .attr("cx", (d) => proj([d.lng, d.lat])[0]).attr("cy", (d) => proj([d.lng, d.lat])[1])
     .attr("r", (d) => d.r || 3.6).style("fill", (d) => d.color)
     .on("pointerenter pointermove", (ev, d) => { ev.stopPropagation(); tip.show(d.tip, ev); })
-    .on("pointerleave", () => tip.hide());
+    .on("pointerleave", tipLeave);
   const labels = numbered ? dg.selectAll("text").data(dots).join("text")
     .attr("x", (d) => proj([d.lng, d.lat])[0]).attr("y", (d) => proj([d.lng, d.lat])[1] + 4)
     .attr("text-anchor", "middle").text((d) => d.label).style("fill", "#fff").style("font-size", "11px").style("font-weight", 700).style("pointer-events", "none") : null;
@@ -577,7 +579,7 @@ function viewDaily(root) {
   root.querySelectorAll(".rh").forEach((el) => {
     el.addEventListener("pointerenter", (ev) => tip.show(locTip(M.locs[+el.dataset.loc]), ev));
     el.addEventListener("pointermove", (ev) => tip.move(ev));
-    el.addEventListener("pointerleave", () => tip.hide());
+    el.addEventListener("pointerleave", tipLeave);
   });
   const rows = games.map((g, k) => ({ ...g, rank: k + 1 }));
   const cols = [
@@ -894,7 +896,7 @@ function viewH2H(root) {
     svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(ticks).tickFormat((d) => fd(d)).tickSize(0)).call((g) => g.select(".domain").remove());
     svg.append("g").selectAll("rect").data(shared).join("rect").attr("x", (d) => x(d.date)).attr("width", x.step()).attr("y", m.t).attr("height", H - m.t - m.b).style("fill", "transparent").attr("data-tip", 1)
       .on("pointerenter pointermove", (ev, d) => tip.show(`<div class="tt">${fdw(d.date)}</div><div>${esc(A)}: <b>${d.a.final}</b></div><div>${esc(B)}: <b>${d.b.final}</b></div>`, ev))
-      .on("pointerleave", () => tip.hide())
+      .on("pointerleave", tipLeave)
       .on("click", (ev, d) => { S.day = d.date; go("daily"); });
     el.replaceChildren(svg.node());
   }
