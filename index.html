@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MapTap League</title>
+<meta name="description" content="Our group chat's MapTap leaderboard: weekly standings, who's best where, every round on a map.">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌍</text></svg>">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">🌍</span>
+    <div>
+      <h1>MapTap League</h1>
+      <p class="sub" id="updated">Loading…</p>
+    </div>
+  </div>
+  <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle light or dark theme">◐</button>
+</header>
+
+<nav class="tabs" id="tabs" role="tablist" aria-label="Dashboard sections">
+  <button role="tab" data-tab="leaderboard">Leaderboard</button>
+  <button role="tab" data-tab="daily">Daily</button>
+  <button role="tab" data-tab="map">Map</button>
+  <button role="tab" data-tab="regions">Who's best where</button>
+  <button role="tab" data-tab="players">Players</button>
+  <button role="tab" data-tab="h2h">Head-to-head</button>
+  <button role="tab" data-tab="locations">Locations</button>
+  <button role="tab" data-tab="records">Records</button>
+</nav>
+
+<main id="main">
+  <section class="view" id="view-leaderboard" data-view="leaderboard"></section>
+  <section class="view" id="view-daily" data-view="daily"></section>
+  <section class="view" id="view-map" data-view="map"></section>
+  <section class="view" id="view-regions" data-view="regions"></section>
+  <section class="view" id="view-players" data-view="players"></section>
+  <section class="view" id="view-h2h" data-view="h2h"></section>
+  <section class="view" id="view-locations" data-view="locations"></section>
+  <section class="view" id="view-records" data-view="records"></section>
+</main>
+
+<footer class="foot">
+  <p>Scores come from our group chat. Round locations come from each day's puzzle on
+  <a href="https://maptap.gg" rel="noopener">maptap.gg</a>, and countries are matched with
+  <a href="https://www.naturalearthdata.com" rel="noopener">Natural Earth</a> boundaries.
+  A round score is the 0–100 points for one guess. <b>vs field</b> compares your guess with everyone
+  else's guess on the same location, so a hard day doesn't count against you.
+  In weekly standings, a missed day counts as <span id="missedScore">700</span>, starting from your first game.</p>
+</footer>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+</body>
+</html>
