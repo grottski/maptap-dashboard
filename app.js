@@ -416,7 +416,9 @@ function drawMap(el, opts) {
       .catch(() => { el.innerHTML = `<p class="empty">Couldn't load the world map.</p>`; });
     return;
   }
-  const W = 960, H = Math.round(W * height);
+  const full = !!opts._full; // full-screen overlay: size the map to the screen instead of a fixed ratio
+  const W = full ? Math.max(300, el.clientWidth || innerWidth) : 960;
+  const H = full ? Math.max(300, el.clientHeight || innerHeight) : Math.round(W * height);
   const proj = d3.geoEqualEarth().fitExtent([[4, 4], [W - 4, H - 4]], { type: "Sphere" });
   const path = d3.geoPath(proj);
   const box = document.createElement("div");
@@ -444,15 +446,56 @@ function drawMap(el, opts) {
     labels?.style("font-size", 11 / Math.sqrt(k) + "px").attr("y", (d) => proj([d.lng, d.lat])[1] + 4 / Math.sqrt(k));
   });
   svg.call(zoom).on("dblclick.zoom", null);
+  // Full screen starts zoomed in enough to use the screen (a portrait phone would otherwise
+  // show a thin world strip), centered on Europe/Africa; pinch out to see everything.
+  let home = d3.zoomIdentity;
+  if (full) {
+    const [[x0, y0], [x1, y1]] = path.bounds({ type: "Sphere" });
+    const k = Math.min(2.5, Math.max(W / (x1 - x0), H / (y1 - y0)));
+    const c = proj([15, 25]);
+    home = d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-c[0], -c[1]);
+    svg.call(zoom.transform, home);
+  }
   const ctrl = document.createElement("div");
   ctrl.className = "map-ctrl";
-  ctrl.innerHTML = `<button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button><button type="button" aria-label="Reset zoom">⟲</button>`;
-  const [bi, bo, br] = ctrl.querySelectorAll("button");
+  ctrl.innerHTML = `<button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button><button type="button" aria-label="Reset zoom">⟲</button>${full ? "" : `<button type="button" aria-label="Full screen" title="Full screen">⛶</button>`}`;
+  const [bi, bo, br, bf] = ctrl.querySelectorAll("button");
   bi.onclick = () => svg.transition().duration(250).call(zoom.scaleBy, 1.8);
   bo.onclick = () => svg.transition().duration(250).call(zoom.scaleBy, 1 / 1.8);
-  br.onclick = () => svg.transition().duration(250).call(zoom.transform, d3.zoomIdentity);
+  br.onclick = () => svg.transition().duration(250).call(zoom.transform, home);
+  if (bf) bf.onclick = () => openFullMap(opts);
   box.appendChild(ctrl);
   el.replaceChildren(box);
+}
+
+/** Open the same map in a full-screen overlay. ✕ or Esc closes it. */
+function openFullMap(opts) {
+  tip.hide();
+  const ov = document.createElement("div");
+  ov.className = "mapfull";
+  ov.setAttribute("role", "dialog");
+  ov.setAttribute("aria-label", "Full screen map");
+  ov.innerHTML = `<div class="mapfull-body"></div><button type="button" class="mapfull-close" aria-label="Close full screen map">✕</button>`;
+  document.body.appendChild(ov);
+  document.documentElement.classList.add("noscroll");
+  const body = ov.querySelector(".mapfull-body");
+  const draw = () => drawMap(body, { ...opts, _full: true });
+  draw();
+  // Redraw on rotation only (width change); height-only resizes are the mobile URL bar.
+  let w = innerWidth;
+  const onResize = () => { if (innerWidth !== w) { w = innerWidth; draw(); } };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  function close() {
+    tip.hide();
+    ov.remove();
+    document.documentElement.classList.remove("noscroll");
+    removeEventListener("resize", onResize);
+    removeEventListener("keydown", onKey);
+  }
+  ov.querySelector(".mapfull-close").onclick = close;
+  addEventListener("resize", onResize);
+  addEventListener("keydown", onKey);
+  ov.querySelector(".mapfull-close").focus();
 }
 
 function locTip(loc, highlight) {
